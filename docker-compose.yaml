@@ -1,0 +1,234 @@
+version: "3.8"
+
+services:
+  ftp:
+    build:
+      context: .
+      dockerfile: ftp_server_Dockerfile
+    container_name: ftp-server
+    restart: unless-stopped
+    ports:
+      - "21:21"
+      - "21100-21110:21100-21110"
+    volumes:
+      - ./ftp-data1:/home/vsftpd
+    # Add network mode for better compatibility
+    network_mode: "bridge"   
+
+  xml-to-csv-file-watcher:
+    image: nybsys/nms-xml-to-csv-file-watcher:latest
+    container_name: xml-to-csv-file-watcher
+    restart: unless-stopped
+    tty: true
+    stdin_open: true
+
+    environment:
+      PYTHONUNBUFFERED: "1"
+      POLLING_INTERVAL: "60"
+      MAX_WORKERS: "10"
+      BATCH_SIZE: "100"
+      # MERGE_SCHEDULE_HOUR: "12"
+      # MERGE_SCHEDULE_MINUTE: "53"
+      MERGE_MAX_WORKERS: "5"
+      MERGE_MAX_RETRIES: "3"
+      MERGE_RETRY_DELAY: "5"
+      FTP_TIMEOUT: "30"
+
+      # Tracking
+      TRACKING_FILE: "/app/data/processed_files.json"
+
+      # Data Quality
+      ENABLE_DEDUP: "true"
+      CSV_CHUNK_SIZE: "10000"
+
+      # Locking & Safety
+      LOCK_TIMEOUT: "300"                 # Lock timeout in seconds (prevents concurrent runs)
+      LOCK_DIR: "locks"                   # Directory for lock files
+
+      # Logging
+      LOG_DIR: "logs"
+
+      # # FTP Server Details
+      FTP_HOST: "192.168.68.61"
+      FTP_USERNAME: "nybsys"
+      FTP_PASSWORD: "NybSys123!"
+      FTP_PORT: "21"
+      FTP_SOURCE_DIR: "/xml_raw_files"
+      FTP_OUTPUT_DIR: "/csv_output"
+      FTP_MERGE_OUTPUT_DIR: "/csv_merge_output"
+
+      # Local Folder Paths (for Local mode - if set, FTP is ignored)
+      # Use container paths, not host paths - these are mounted via volumes below
+      FOLDER_SOURCE_PATH: "/app/data/xml_raw_files"
+      FOLDER_OUTPUT_PATH: "/app/data/csv_output"
+      MERGE_OUTPUT_PATH: "/app/data/csv_merge_output"
+
+    volumes:
+      - ./ftp-data1:/app/data
+
+
+
+  csv-file-merger:
+    image: nybsys/nms-csv-file-merger:latest
+    container_name: csv-file-merger
+    restart: unless-stopped
+    tty: true
+    stdin_open: true
+
+    environment:
+      PYTHONUNBUFFERED: "1"
+      # POLLING_INTERVAL: "60"
+      MAX_WORKERS: "10"
+      BATCH_SIZE: "100"
+      MERGE_SCHEDULE_HOUR: "12"
+      MERGE_SCHEDULE_MINUTE: "54"
+      MERGE_MAX_WORKERS: "5"
+      MERGE_MAX_RETRIES: "3"
+      MERGE_RETRY_DELAY: "5"
+      FTP_TIMEOUT: "30"
+
+      # Tracking
+      # TRACKING_FILE: "/app/data/processed_files.json"
+
+      # Data Quality
+      ENABLE_DEDUP: "true"
+      CSV_CHUNK_SIZE: "10000"
+
+      # Locking & Safety
+      LOCK_TIMEOUT: "300"                 # Lock timeout in seconds (prevents concurrent runs)
+      LOCK_DIR: "locks"                   # Directory for lock files
+
+      # Logging
+      LOG_DIR: "logs"
+
+      # # FTP Server Details
+      FTP_HOST: "192.168.68.61"
+      FTP_USERNAME: "nybsys"
+      FTP_PASSWORD: "NybSys123!"
+      FTP_PORT: "21"
+      FTP_SOURCE_DIR: "/csv_output"
+      FTP_MERGE_OUTPUT_DIR: "/csv_merge_output"
+
+      # Local Folder Paths (for Local mode - if set, FTP is ignored)
+      # Use container paths, not host paths - these are mounted via volumes below
+      # FOLDER_SOURCE_PATH: "/app/data/xml_raw_files"
+      FOLDER_OUTPUT_PATH: "/app/data/csv_output"
+      MERGE_OUTPUT_PATH: "/app/data/csv_merge_output"
+
+    volumes:
+      - ./ftp-data1:/app/data
+
+
+
+  custom-csv-file-merger:
+    image: nybsys/nms-custom-csv-file-merger:latest
+    container_name: custom-csv-file-merger
+    restart: unless-stopped
+    ports:
+      - "3000:8000"
+    tty: true
+    stdin_open: true
+
+    environment:
+      PYTHONUNBUFFERED: "1"
+      # POLLING_INTERVAL: "60"
+      # MAX_WORKERS: "10"
+      # BATCH_SIZE: "100"
+      # MERGE_SCHEDULE_HOUR: "11"
+      # MERGE_SCHEDULE_MINUTE: "7"
+      # MERGE_MAX_WORKERS: "5"
+      # MERGE_MAX_RETRIES: "3"
+      # MERGE_RETRY_DELAY: "5"
+      # FTP_TIMEOUT: "30"
+
+      # Tracking
+      # TRACKING_FILE: "/app/data/processed_files.json"
+
+      # Data Quality
+      # ENABLE_DEDUP: "true"
+      # CSV_CHUNK_SIZE: "10000"
+
+      # Locking & Safety
+      # LOCK_TIMEOUT: "300"                 # Lock timeout in seconds (prevents concurrent runs)
+      # LOCK_DIR: "locks"                   # Directory for lock files
+
+      # Logging
+      # LOG_DIR: "logs"
+
+      # # FTP Server Details
+      FTP_HOST: "192.168.68.61"
+      FTP_USERNAME: "nybsys"
+      FTP_PASSWORD: "NybSys123!"
+      FTP_PORT: "21"
+      FTP_SOURCE_DIR: "/"  # taking xml files from root for custom merging
+      FTP_OUTPUT_DIR: "/output"
+      # FTP_MERGE_OUTPUT_DIR: "/csv__merge_output"
+
+      # Local Folder Paths (for Local mode - if set, FTP is ignored)
+      # Use container paths, not host paths - these are mounted via volumes below
+      # FOLDER_SOURCE_PATH: "/app/data/xml_raw_files"
+      # FOLDER_OUTPUT_PATH: "/app/data/output"
+      # MERGE_OUTPUT_PATH: "/app/data/csv__merge_output"
+
+    volumes:
+      - ./ftp-data1:/app/data  
+
+  hourly-csv-zip:
+    image: nybsys/hourly-csv-zip-generator:latest
+    container_name: hourly-csv-zip-generator
+    restart: unless-stopped
+    tty: true
+    stdin_open: true
+
+    environment:
+      PYTHONUNBUFFERED: "1"
+      RUN_INTERVAL_MINUTES: "60"
+      START_TIME: "14:05"
+      MAX_WORKERS: "6"
+      BATCH_SIZE: "10"
+
+      FTP_HOST: "192.168.68.61"
+      FTP_USER: "nybsys"
+      FTP_PASS: "NybSys123!"
+      FTP_SOURCE_DIR: "/csv_output"
+      FTP_ZIP_DIR: "/hourly"
+      FTP_LOCAL_WORK_DIR: "/app/data"
+
+      # Local Folder Paths (if set, local mode is used instead of FTP)
+      LOCAL_SOURCE_DIR: "/app/data/csv_output"
+      LOCAL_ZIP_DIR: "/app/data/zip_files/hourly"
+
+    volumes:
+      - ./ftp-data1:/app/data
+
+
+
+  daily-csv-zip:
+    image: nybsys/daily-csv-zip-generator:latest
+    container_name: daily-csv-zip-generator
+    restart: unless-stopped
+    tty: true
+    stdin_open: true
+
+    environment:
+      PYTHONUNBUFFERED: "1"
+      RUN_INTERVAL_MINUTES: "1440"
+      START_TIME: "14:05"
+      MAX_WORKERS: "6"
+      BATCH_SIZE: "50"
+
+      FTP_HOST: "192.168.68.61"
+      FTP_USER: "nybsys"
+      FTP_PASS: "NybSys123!"
+      FTP_SOURCE_DIR: "/csv_output"
+      FTP_ZIP_DIR: "/daily"
+      FTP_LOCAL_WORK_DIR: "/app/data"
+
+      # Local Folder Paths (if set, local mode is used instead of FTP)
+      LOCAL_SOURCE_DIR: "/app/data/csv_output"
+      LOCAL_ZIP_DIR: "/app/data/zip_files/daily"
+
+    volumes:
+      - ./ftp-data1:/app/data
+
+# Volumes section removed as we're now using shared host directories

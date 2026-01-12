@@ -1,0 +1,24 @@
+{
+  "ftp_host": "your-ftp-server.com",
+  "ftp_username": "your-username",
+  "ftp_password": "your-password",
+  "ftp_port": 21,
+  "ftp_source_directory": "/",
+  "ftp_output_directory": "/csv_output",
+  "local_tracking_file": "processed_files.json",
+  "polling_interval": 60,
+  "max_workers": 10,
+  "batch_size": 100,
+  "_comments": {
+    "ftp_host": "FTP server hostname or IP address",
+    "ftp_username": "FTP login username",
+    "ftp_password": "FTP login password",
+    "ftp_port": "FTP port (usually 21)",
+    "ftp_source_directory": "Directory on FTP server where XML files are located (use / for root directory)",
+    "ftp_output_directory": "Directory on FTP server where CSV files will be saved (will be created if doesn't exist)",
+    "local_tracking_file": "Local file to track which files have been processed",
+    "polling_interval": "Seconds between checks for new files (minimum 10, maximum 3600)",
+    "max_workers": "Number of concurrent workers for parallel processing (5-50, default: 10)",
+    "batch_size": "Save progress every N files (50-1000, default: 100)"
+  }
+}

@@ -1,0 +1,25 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+RUN mkdir -p data
+# Copy requirements first (better caching)
+COPY kpi-report/requirements.txt .
+
+# Install dependencies
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application files
+RUN mkdir -p services
+
+COPY kpi-report/services/daily_merge_scheduler.py ./services/
+RUN mkdir -p api
+COPY kpi-report/api/serial_wise_counter_router.py ./api/
+COPY kpi-report/serial_site_mapping.json .
+
+COPY kpi-report/.env .
+COPY kpi-report/main.py .
+
+# FastAPI port
+EXPOSE 8000
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
